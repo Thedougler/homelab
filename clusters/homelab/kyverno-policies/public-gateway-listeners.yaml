@@ -1,0 +1,35 @@
+# Public listeners are opt-in per exact hostname: a wildcard or omitted hostname on Gateway kube-system/public also
+# matches hostnames nobody declared (docs/services/public-access.md). Admission scope and failure policy:
+# kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: public-gateway-listeners
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [gateways]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+    - name: the-public-gateway
+      expression: object.metadata.name == 'public' && object.metadata.?namespace.orValue('') == 'kube-system'
+  variables:
+    - name: wide
+      expression: >-
+        object.spec.?listeners.orValue([]).filter(l,
+        !cel.bind(h, l.?hostname.orValue(''), type(h) == string && h.trim() != '' && !h.contains('*')))
+  validations:
+    - expression: size(variables.wide) == 0
+      messageExpression: >-
+        'public Gateway listener ' + variables.wide.map(l, l.?name.orValue('')).join(', ') +
+        ' must name an exact hostname without wildcards'

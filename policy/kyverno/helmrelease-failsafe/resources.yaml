@@ -1,0 +1,53 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: failsafe
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  install: {remediation: {retries: 3}}
+  upgrade: {remediation: {retries: 3, strategy: rollback}}
+  driftDetection: {mode: enabled}
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: retry-on-failure
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  install: {remediation: {retries: 3}, strategy: {name: RetryOnFailure}}
+  upgrade: {remediation: {retries: 3, strategy: rollback}}
+  driftDetection: {mode: enabled}
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: no-install-retries
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  upgrade: {remediation: {retries: 3, strategy: rollback}}
+  driftDetection: {mode: enabled}
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: no-rollback
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  install: {remediation: {retries: 3}}
+  upgrade: {remediation: {retries: 3, strategy: uninstall}}
+  driftDetection: {mode: enabled}
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: drift-warn
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  install: {remediation: {retries: 3}}
+  upgrade: {remediation: {retries: 3, strategy: rollback}}
+  driftDetection: {mode: warn}

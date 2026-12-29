@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: flux-kustomization-health
+policies:
+  - ../../../clusters/homelab/kyverno-policies/flux-kustomization-health.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Kustomization, policy: flux-kustomization-health, resources: [waits], result: pass}
+  - {isValidatingPolicy: true, kind: Kustomization, policy: flux-kustomization-health, resources: [listed], result: fail}

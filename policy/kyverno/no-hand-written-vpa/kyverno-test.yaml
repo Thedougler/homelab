@@ -1,0 +1,11 @@
+# A ban: every VerticalPodAutoscaler Flux applies fails; the generated ones carry no Flux label and are never judged.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: no-hand-written-vpa
+policies:
+  - ../../../clusters/homelab/kyverno-policies/no-hand-written-vpa.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: VerticalPodAutoscaler, policy: no-hand-written-vpa, resources: [app], result: fail}

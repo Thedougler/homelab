@@ -1,0 +1,37 @@
+# Longhorn's per-data-engine settings take a JSON object naming every engine. longhorn-manager rejects one that names
+# only v1 or only v2 ("mismatched data engines") with a log warning and keeps the setting's old value, so the value in
+# Git silently never applies (#1273). A HelmRelease's values.defaultSettings entry that is a JSON object names both
+# engines or neither. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: longhorn-data-engine-settings
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmreleases]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: settings
+      expression: object.spec.?values.?defaultSettings.orValue({})
+    - name: oneEngine
+      expression: >-
+        variables.settings.filter(k, cel.bind(v, variables.settings[k], type(v) == string &&
+        v.trim().startsWith('{') && v.trim().endsWith('}') &&
+        size(['v1', 'v2'].filter(e, e in json.unmarshal(v))) == 1))
+  validations:
+    - expression: size(variables.oneEngine) == 0
+      messageExpression: >-
+        'sets defaultSettings ' + variables.oneEngine.join(', ') + ' per data engine without both v1 and v2:
+        longhorn-manager rejects it as mismatched data engines and keeps the old value (docs/services/longhorn.md)'

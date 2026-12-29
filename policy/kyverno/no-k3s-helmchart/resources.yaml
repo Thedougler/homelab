@@ -1,0 +1,8 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: app
+  namespace: kube-system
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  chart: app

@@ -1,0 +1,14 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: workload-sizing
+policies:
+  - ../../../clusters/homelab/kyverno-policies/workload-sizing.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Deployment, policy: workload-sizing, resources: [defaulted, reasoned], result: pass}
+  - {isValidatingPolicy: true, kind: StatefulSet, policy: workload-sizing, resources: [byte-limit], result: pass}
+  - {isValidatingPolicy: true, kind: Deployment, policy: workload-sizing, resources: [unreasoned, cpu-limit], result: fail}
+  - {isValidatingPolicy: true, kind: CronJob, policy: workload-sizing, resources: [tight-limit], result: fail}
+  - {isValidatingPolicy: true, kind: DaemonSet, policy: workload-sizing, resources: [limit-only], result: fail}

@@ -1,0 +1,76 @@
+# kept: a path, a glob and an OpenTofu root's shared encryption.tf, each keeping its repo path; each failing generator
+# breaks exactly one rule.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: kept
+  namespace: flux-system
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  sources: [{alias: deploy, kind: GitRepository, name: flux-system}]
+  artifacts:
+    - name: apps
+      originRevision: "@deploy"
+      copy:
+        - {from: "@deploy/clusters/homelab/apps", to: "@artifact/clusters/homelab/", exclude: ["**/*.md"]}
+        - {from: "@deploy/*.yaml", to: "@artifact/", exclude: ["**/*.md"]}
+    - name: tofu-zfs
+      originRevision: "@deploy"
+      copy:
+        - {from: "@deploy/infrastructure/zfs", to: "@artifact/infrastructure/", exclude: ["**/*.md"]}
+        - {from: "@deploy/infrastructure/_shared/encryption.tf", to: "@artifact/infrastructure/zfs/", exclude: ["**/*.md"]}
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: no-origin
+  namespace: flux-system
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  sources: [{alias: deploy, kind: GitRepository, name: flux-system}]
+  artifacts:
+    - name: apps
+      copy:
+        - {from: "@deploy/clusters/homelab/apps", to: "@artifact/clusters/homelab/", exclude: ["**/*.md"]}
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: moved
+  namespace: flux-system
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  sources: [{alias: deploy, kind: GitRepository, name: flux-system}]
+  artifacts:
+    - name: apps
+      originRevision: "@deploy"
+      copy:
+        - {from: "@deploy/clusters/homelab/apps", to: "@artifact/", exclude: ["**/*.md"]}
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: moved-glob
+  namespace: flux-system
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  sources: [{alias: deploy, kind: GitRepository, name: flux-system}]
+  artifacts:
+    - name: apps
+      originRevision: "@deploy"
+      copy:
+        - {from: "@deploy/clusters/**", to: "@artifact/", exclude: ["**/*.md"]}
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: docs
+  namespace: flux-system
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  sources: [{alias: deploy, kind: GitRepository, name: flux-system}]
+  artifacts:
+    - name: apps
+      originRevision: "@deploy"
+      copy:
+        - {from: "@deploy/clusters/homelab/apps", to: "@artifact/clusters/homelab/"}

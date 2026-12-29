@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cnpg-cluster-instances
+policies:
+  - ../../../clusters/homelab/kyverno-policies/cnpg-cluster-instances.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Cluster, policy: cnpg-cluster-instances, resources: [replicated], result: pass}
+  - {isValidatingPolicy: true, kind: Cluster, policy: cnpg-cluster-instances, resources: [single, unset], result: fail}

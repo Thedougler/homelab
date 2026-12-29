@@ -1,0 +1,12 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: ephemeral-storage
+policies:
+  - ../../../clusters/homelab/kyverno-policies/ephemeral-storage.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Deployment, policy: ephemeral-storage, resources: [bounded, tmpfs], result: pass}
+  - {isValidatingPolicy: true, kind: Deployment, policy: ephemeral-storage, resources: [unbounded, partial], result: fail}
+  - {isValidatingPolicy: true, kind: Job, policy: ephemeral-storage, resources: [unrequested], result: fail}

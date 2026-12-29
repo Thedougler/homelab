@@ -1,0 +1,27 @@
+# A Flux Kustomization health-checks what it applies with `wait: true` (and healthCheckExprs for a custom resource
+# kstatus cannot read), never a hand-kept spec.healthChecks list: that list drifts from what the Kustomization applies,
+# and a check on an object not yet applied waits the whole timeout (#994). Admission scope and failure policy:
+# kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: flux-kustomization-health
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [kustomize.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [kustomizations]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: size(object.spec.?healthChecks.orValue([])) == 0
+      message: sets spec.healthChecks; use wait true (and healthCheckExprs for a custom resource kstatus cannot read) (#994)

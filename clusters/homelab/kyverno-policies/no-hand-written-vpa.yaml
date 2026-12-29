@@ -1,0 +1,28 @@
+# Kyverno's GeneratingPolicies (clusters/homelab/vpa-generator) create every VerticalPodAutoscaler
+# (docs/services/autoscaling.md): one in Git would be a second owner of the same pods' requests. The generated VPAs
+# carry no Flux label and stay untouched. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: no-hand-written-vpa
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [autoscaling.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [verticalpodautoscalers]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: "false"
+      message: >-
+        is hand-written; Kyverno's GeneratingPolicies create every VPA (clusters/homelab/vpa-generator,
+        docs/services/autoscaling.md)

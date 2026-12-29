@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pinned
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: init
+          image: docker.io/library/busybox:1.37@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      containers:
+        - name: app
+          image: registry.example:5000/app:1.2.3@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: own-build
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/thedougler/app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: digest-only
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          image: registry.example:5000/app@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tag-only
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: job
+              image: docker.io/library/busybox:1.37
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-tag-only
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  initContainers:
+    - name: init
+      image: docker.io/library/busybox:latest
+  containers:
+    - name: app
+      image: docker.io/library/busybox:1.37@sha256:0000000000000000000000000000000000000000000000000000000000000000
+---
+# An operator's Deployment: grafana-operator copies its Grafana's labels, the Flux label included, and owns it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: operator-owned
+  namespace: monitoring
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  ownerReferences:
+    - {apiVersion: grafana.integreatly.org/v1beta1, kind: Grafana, name: grafana, uid: 00000000-0000-0000-0000-000000000000}
+spec:
+  template:
+    spec:
+      containers:
+        - name: grafana
+          image: docker.io/grafana/grafana:12.3.0

@@ -1,0 +1,13 @@
+{{#with (stack)}}
+<table class="st">
+  <tbody>
+    {{#each rows}}
+    <tr>
+      <th scope="row">{{name}}</th>
+      <td class="st-about">{{about}}</td>
+      <td class="st-figures"><ul>{{#each figures}}<li><b>{{value}}</b> {{label}}</li>{{/each}}</ul></td>
+    </tr>
+    {{/each}}
+  </tbody>
+</table>
+{{/with}}

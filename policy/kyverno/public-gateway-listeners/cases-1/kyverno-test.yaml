@@ -1,0 +1,18 @@
+# A case whose name the policy reads, in a test of its own: `kyverno test` keeps one resource per name.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: public-gateway-listeners-cases-1
+clusterResources:
+  - clusterresources.yaml
+policies:
+  - ../../../../clusters/homelab/kyverno-policies/public-gateway-listeners.yaml
+resources:
+  - resources.yaml
+results:
+  - isValidatingPolicy: true
+    kind: Gateway
+    policy: public-gateway-listeners
+    resources:
+      - public
+    result: fail

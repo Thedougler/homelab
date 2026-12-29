@@ -1,0 +1,111 @@
+# public meets every rule; each failing route breaks exactly one.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: public
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/auth: app login}
+spec:
+  parentRefs:
+    - {name: public, namespace: kube-system, sectionName: app}
+  rules:
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: crowdsec}}
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: public-security-headers}}
+      backendRefs: [{name: app, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: private
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  parentRefs:
+    - {name: private, namespace: kube-system}
+  rules:
+    - backendRefs: [{name: app, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: no-section
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/auth: app login}
+spec:
+  parentRefs:
+    - {name: public, namespace: kube-system}
+  rules:
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: crowdsec}}
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: public-security-headers}}
+      backendRefs: [{name: app, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: no-auth
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/auth: "  "}
+spec:
+  parentRefs:
+    - {name: public, namespace: kube-system, sectionName: app}
+  rules:
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: crowdsec}}
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: public-security-headers}}
+      backendRefs: [{name: app, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: no-crowdsec
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/auth: app login}
+spec:
+  parentRefs:
+    - {name: public, namespace: kube-system, sectionName: app}
+  rules:
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: public-security-headers}}
+      backendRefs: [{name: app, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: no-headers
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/auth: app login}
+spec:
+  parentRefs:
+    - {name: public, namespace: kube-system, sectionName: app}
+  rules:
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: crowdsec}}
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: public-security-headers}}
+      backendRefs: [{name: app, port: 80}]
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: crowdsec}}
+      backendRefs: [{name: app, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mixed
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/auth: app login}
+spec:
+  parentRefs:
+    - {name: public, namespace: kube-system, sectionName: app}
+    - {name: private, namespace: kube-system}
+  rules:
+    - filters:
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: crowdsec}}
+        - {type: ExtensionRef, extensionRef: {group: traefik.io, kind: Middleware, name: public-security-headers}}
+      backendRefs: [{name: app, port: 80}]

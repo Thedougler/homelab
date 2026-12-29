@@ -1,0 +1,35 @@
+# The application reconciler (service account flux-system/apps-production) runs with namespaced
+# permissions (infrastructure/rbac-production.yaml), so operator aggregation cannot silently extend them: a binding
+# that names it refers to a namespaced Role, never a ClusterRole, and the apps-rbac-bind Role grants `bind` only on
+# the Roles it names (resourceNames). Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: reconciler-rbac
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [rbac.authorization.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [rolebindings, clusterrolebindings, roles]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: >-
+        object.kind == 'Role' ||
+        !object.?subjects.orValue([]).exists(s, s.kind == 'ServiceAccount' &&
+        s.?namespace.orValue('') == 'flux-system' && s.name == 'apps-production') ||
+        object.roleRef.kind == 'Role'
+      message: application reconciler must use an explicit namespaced Role
+    - expression: >-
+        object.kind != 'Role' || object.metadata.name != 'apps-rbac-bind' ||
+        object.?rules.orValue([]).all(r, !('bind' in r.?verbs.orValue([])) || size(r.?resourceNames.orValue([])) > 0)
+      message: application bind permission must name its approved Roles

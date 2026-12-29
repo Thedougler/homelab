@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: kubevirt-vm-disk-backups
+policies:
+  - ../../../clusters/homelab/kyverno-policies/kubevirt-vm-disk-backups.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: VirtualMachine, policy: kubevirt-vm-disk-backups, resources: [backed-up, default-group], result: pass}
+  - {isValidatingPolicy: true, kind: VirtualMachine, policy: kubevirt-vm-disk-backups, resources: [no-backup, no-source], result: fail}

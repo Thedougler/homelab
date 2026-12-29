@@ -1,0 +1,13 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: runner-image-path
+policies:
+  - ../../../clusters/homelab/kyverno-policies/runner-image-path.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: HelmRelease, policy: runner-image-path, resources: [shims], result: pass}
+  - {isValidatingPolicy: true, kind: Deployment, policy: runner-image-path, resources: [other-image], result: pass}
+  - {isValidatingPolicy: true, kind: HelmRelease, policy: runner-image-path, resources: [no-shims], result: fail}
+  - {isValidatingPolicy: true, kind: Deployment, policy: runner-image-path, resources: [no-path], result: fail}

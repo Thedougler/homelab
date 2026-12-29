@@ -1,0 +1,46 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: backed-up
+  namespace: virtualization
+  labels: {kustomize.toolkit.fluxcd.io/name: t, homelab.io/backup: daily}
+spec:
+  dataVolumeTemplates:
+    - metadata:
+        name: root
+        labels: {recurring-job-group.longhorn.io/vm: enabled, recurring-job.longhorn.io/source: enabled}
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: default-group
+  namespace: virtualization
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  dataVolumeTemplates:
+    - metadata:
+        name: root
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: no-backup
+  namespace: virtualization
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  dataVolumeTemplates:
+    - metadata:
+        name: root
+        labels: {recurring-job-group.longhorn.io/vm: enabled, recurring-job.longhorn.io/source: enabled}
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: no-source
+  namespace: virtualization
+  labels: {kustomize.toolkit.fluxcd.io/name: t, homelab.io/backup: daily}
+spec:
+  dataVolumeTemplates:
+    - metadata:
+        name: root
+        labels: {recurring-job-group.longhorn.io/vm: enabled}

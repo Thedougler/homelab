@@ -1,0 +1,15 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: artifact-generators
+policies:
+  - ../../../clusters/homelab/kyverno-policies/artifact-generators.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: ArtifactGenerator, policy: artifact-generators, resources: [kept], result: pass}
+  - isValidatingPolicy: true
+    kind: ArtifactGenerator
+    policy: artifact-generators
+    resources: [no-origin, moved, moved-glob, docs]
+    result: fail

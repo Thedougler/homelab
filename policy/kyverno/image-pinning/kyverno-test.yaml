@@ -1,0 +1,14 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: image-pinning
+policies:
+  - ../../../clusters/homelab/kyverno-policies/image-pinning.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Deployment, policy: image-pinning, resources: [pinned, own-build], result: pass}
+  - {isValidatingPolicy: true, kind: Deployment, policy: image-pinning, resources: [digest-only], result: fail}
+  - {isValidatingPolicy: true, kind: CronJob, policy: image-pinning, resources: [tag-only], result: fail}
+  - {isValidatingPolicy: true, kind: Pod, policy: image-pinning, resources: [init-tag-only], result: fail}
+  - {isValidatingPolicy: true, kind: Deployment, policy: image-pinning, resources: [operator-owned], result: skip}

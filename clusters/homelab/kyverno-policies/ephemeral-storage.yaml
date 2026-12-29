@@ -1,0 +1,74 @@
+# Ephemeral storage of a Pod and of every pod-template kind (docs/flux.md, "Ephemeral storage"), over its init and
+# regular containers (an ephemeral container cannot set resources):
+# - a container mounting a disk-backed emptyDir (no medium; Memory is tmpfs and counts as memory) sets
+#   resources.limits.ephemeral-storage, so nothing stops it filling the node otherwise;
+# - when one container sets that limit every container does: the kubelet evicts the pod once its whole use (writable
+#   layers, logs, emptyDirs) passes the sum of the limits that are set, so one limit caps the others' writes too;
+# - a container with that limit also requests ephemeral-storage, which would otherwise default to the limit.
+# Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: ephemeral-storage
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+      - apiGroups: [apps]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets, replicasets]
+      - apiGroups: [batch]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: podSpec
+      expression: >-
+        object.kind == 'Pod' ? object.?spec.orValue({}) :
+        object.kind == 'CronJob' ? object.spec.?jobTemplate.?spec.?template.?spec.orValue({}) :
+        object.spec.?template.?spec.orValue({})
+    - name: containers
+      expression: variables.podSpec.?initContainers.orValue([]) + variables.podSpec.?containers.orValue([])
+    - name: diskEmptyDirs
+      expression: >-
+        variables.podSpec.?volumes.orValue([]).filter(v, has(v.emptyDir) && v.?emptyDir.?medium.orValue('') == '')
+        .map(v, v.name)
+    - name: limited
+      expression: variables.containers.filter(c, c.?resources.?limits['ephemeral-storage'].hasValue())
+    - name: unboundedMounts
+      expression: >-
+        variables.containers.filter(c, !c.?resources.?limits['ephemeral-storage'].hasValue() &&
+        c.?volumeMounts.orValue([]).exists(m, m.name in variables.diskEmptyDirs))
+    - name: unlimited
+      expression: variables.containers.filter(c, !c.?resources.?limits['ephemeral-storage'].hasValue())
+    - name: unrequested
+      expression: >-
+        variables.limited.filter(c, !c.?resources.?requests['ephemeral-storage'].hasValue())
+  validations:
+    - expression: size(variables.unboundedMounts) == 0
+      messageExpression: >-
+        'containers ' + variables.unboundedMounts.map(c, c.name).join(', ') + ' mount a disk-backed emptyDir without
+        resources.limits.ephemeral-storage, so nothing stops them filling the node (docs/flux.md, "Ephemeral storage")'
+    - expression: size(variables.limited) == 0 || size(variables.unlimited) == 0
+      messageExpression: >-
+        'containers ' + variables.unlimited.map(c, c.name).join(', ') + ' set no resources.limits.ephemeral-storage
+        while ' + variables.limited.map(c, c.name).join(', ') + ' do: the kubelet evicts the pod once its whole use
+        passes the sum of the limits that are set (docs/flux.md, "Ephemeral storage")'
+    - expression: size(variables.unrequested) == 0
+      messageExpression: >-
+        'containers ' + variables.unrequested.map(c, c.name).join(', ') + ' set resources.limits.ephemeral-storage
+        without resources.requests.ephemeral-storage, which would then default to the limit (docs/flux.md,
+        "Ephemeral storage")'

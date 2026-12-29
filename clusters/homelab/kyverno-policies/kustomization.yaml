@@ -1,0 +1,52 @@
+# Kyverno ValidatingPolicies: the per-object rules for what Flux applies (docs/flux.md, "Checks"). One copy, two
+# gates: Kyverno's admission controller enforces each policy when Flux applies an object, and scripts/lint-k8s runs the
+# same files with `kyverno apply` over every render before a change merges. The rules that need other documents of the
+# tree (references, dependsOn, the public Gateway's listeners) or a CIDR stay in policy/k8s (conftest). One
+# MutatingPolicy lives here too, eviction-autoscaler-pdb-create, with its own scope (every Deployment) in its header.
+# Every ValidatingPolicy shares these settings (docs/research/kyverno-validatingpolicy-ci-and-admission.md):
+# - objectSelector kustomize.toolkit.fluxcd.io/name Exists, and the matchCondition applied-by-flux (no
+#   ownerReferences): a rule judges what Flux applies and never what a controller, operator or chart creates from it
+#   (a StatefulSet's claims, Kyverno's own VPAs, K3s' HelmCharts). kustomize-controller labels every object it
+#   applies, and sets no owner; the controllers that copy an object's labels onto what they create (the endpoint
+#   controller's EndpointSlices, External Secrets' Secrets, KEDA's HPAs, cert-manager, grafana-operator's Deployment)
+#   set it as the owner. lint-k8s labels the renders the same way.
+# - validationActions [Deny]: no live object carrying the Flux label violates an admitted policy (`kyverno apply`
+#   over all 1,658, read with kubectl on 2026-12-19); Audit would record into policy reports, and this install runs
+#   no reports controller (infrastructure/kyverno/release.yaml).
+# - failurePolicy Ignore: Kyverno's guidance pairs a fail-closed webhook with a highly available install and with its
+#   own and the system namespaces excluded
+#   (https://kyverno.io/docs/installation/installation/#security-vs-operability). Here one admission replica serves
+#   every namespace, kube-system, flux-system and kyverno included (infrastructure/kyverno/release.yaml, so its VPA
+#   policies size them), and these rules judge Kyverno's own HelmRelease and Flux's Kustomizations: with Fail, the
+#   GitOps path that repairs Kyverno would stop whenever its pod is down. Ignore admits while Kyverno cannot answer,
+#   and an expression error admits too; scripts/lint-k8s, where an error fails, holds every change to every rule
+#   before it merges.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - public-gateway-listeners.yaml
+  - no-public-entrypoint.yaml
+  - public-httproutes.yaml
+  - cnpg-cluster-instances.yaml
+  - sops-secrets.yaml
+  - no-k3s-helmchart.yaml
+  - kubevirt-vm-disk-backups.yaml
+  - live-migration-cpu-model.yaml
+  - retired-storage-classes.yaml
+  - host-pins.yaml
+  - flux-kustomization-health.yaml
+  - artifact-generators.yaml
+  - helmrelease-failsafe.yaml
+  - longhorn-data-engine-settings.yaml
+  - arc-scale-set-app-secret.yaml
+  - tailscale-ingress-proxy-group.yaml
+  - image-pinning.yaml
+  - runner-image-path.yaml
+  - workload-sizing.yaml
+  - no-hand-written-vpa.yaml
+  - namespace-pod-security.yaml
+  - ephemeral-storage.yaml
+  - reconciler-rbac.yaml
+  - nodehealthcheck-ssa-merge.yaml
+  - zfs-persistent-volumes.yaml
+  - eviction-autoscaler-pdb-create.yaml

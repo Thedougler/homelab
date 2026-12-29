@@ -1,0 +1,59 @@
+# Every container image of a Pod and of every pod-template kind is pinned as <image>:<tag>@sha256:<digest>. A tag can
+# move and a digest cannot, so the artifact CI tested is the one production runs
+# (docs/research/flux-reconciliation-domains.md, "Decisions"). A digest with no tag leaves Renovate nothing to follow
+# but `latest`: it bumped nginx-unprivileged from 1.30.8-alpine-slim to a Debian `latest` with no wget, and
+# bitwarden-cli's probe failed (#817). Images this account builds (ghcr.io/thedougler/) are pinned by hand to the
+# build's digest. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: image-pinning
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+      - apiGroups: [apps]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets, replicasets]
+      - apiGroups: [batch]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: podSpec
+      expression: >-
+        object.kind == 'Pod' ? object.?spec.orValue({}) :
+        object.kind == 'CronJob' ? object.spec.?jobTemplate.?spec.?template.?spec.orValue({}) :
+        object.spec.?template.?spec.orValue({})
+    - name: images
+      expression: >-
+        (variables.podSpec.?initContainers.orValue([]) + variables.podSpec.?containers.orValue([]) +
+        variables.podSpec.?ephemeralContainers.orValue([])).map(c, c.?image.orValue(''))
+    - name: undigested
+      expression: variables.images.filter(i, !i.contains('@sha256:'))
+    - name: untagged
+      expression: >-
+        variables.images.filter(i, i.contains('@sha256:') && !i.startsWith('ghcr.io/thedougler/') &&
+        !i.split('@')[0].matches(r':[^/]+$'))
+  validations:
+    - expression: size(variables.undigested) == 0
+      messageExpression: >-
+        'runs images ' + variables.undigested.join(', ') + ' without a digest: pin each as
+        <image>:<tag>@sha256:<digest>, so the artifact tested is the one promoted'
+    - expression: size(variables.untagged) == 0
+      messageExpression: >-
+        'runs images ' + variables.untagged.join(', ') + ' by digest alone: write <image>:<tag>@sha256:<digest>, so
+        Renovate follows that tag, not latest'

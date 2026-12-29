@@ -1,0 +1,13 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: retired-storage-classes
+policies:
+  - ../../../clusters/homelab/kyverno-policies/retired-storage-classes.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: PersistentVolumeClaim, policy: retired-storage-classes, resources: [longhorn], result: pass}
+  - {isValidatingPolicy: true, kind: StorageClass, policy: retired-storage-classes, resources: [local-path], result: pass}
+  - {isValidatingPolicy: true, kind: PersistentVolumeClaim, policy: retired-storage-classes, resources: [local], result: fail}
+  - {isValidatingPolicy: true, kind: HelmRelease, policy: retired-storage-classes, resources: [chart], result: fail}

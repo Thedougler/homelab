@@ -1,0 +1,24 @@
+# A minimal CRD: `kyverno test` (policy/kyverno) learns the kind and its scope from it.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: httproutes.gateway.networking.k8s.io
+  annotations:
+    # A *.k8s.io group is protected: the API server refuses its CRD without this annotation.
+    api-approved.kubernetes.io: unapproved, e2e test CRD
+spec:
+  group: gateway.networking.k8s.io
+  names:
+    kind: HTTPRoute
+    listKind: HTTPRouteList
+    plural: httproutes
+    singular: httproute
+  scope: Namespaced
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          x-kubernetes-preserve-unknown-fields: true

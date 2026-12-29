@@ -1,0 +1,14 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: reconciler-rbac
+policies:
+  - ../../../clusters/homelab/kyverno-policies/reconciler-rbac.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: RoleBinding, policy: reconciler-rbac, resources: [apps-production], result: pass}
+  - {isValidatingPolicy: true, kind: ClusterRoleBinding, policy: reconciler-rbac, resources: [operator], result: pass}
+  - {isValidatingPolicy: true, kind: Role, policy: reconciler-rbac, resources: [apps-rbac-bind], result: pass}
+  - {isValidatingPolicy: true, kind: RoleBinding, policy: reconciler-rbac, resources: [apps-production-cluster-role], result: fail}
+  - {isValidatingPolicy: true, kind: ClusterRoleBinding, policy: reconciler-rbac, resources: [apps-production-cluster], result: fail}

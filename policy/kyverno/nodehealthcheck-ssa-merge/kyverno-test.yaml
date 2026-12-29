@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: nodehealthcheck-ssa-merge
+policies:
+  - ../../../clusters/homelab/kyverno-policies/nodehealthcheck-ssa-merge.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: NodeHealthCheck, policy: nodehealthcheck-ssa-merge, resources: [merged], result: pass}
+  - {isValidatingPolicy: true, kind: NodeHealthCheck, policy: nodehealthcheck-ssa-merge, resources: [overridden], result: fail}

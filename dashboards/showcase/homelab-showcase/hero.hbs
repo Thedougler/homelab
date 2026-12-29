@@ -1,0 +1,20 @@
+{{#with (showcase)}}
+<section class="sc-hero">
+  <div class="sc-intro">
+    <h1>Homelab</h1>
+    <p class="sc-lede">A production-style Kubernetes platform on bare metal, run entirely as code. Every machine, cluster object and DNS record lives in one Git repository and ships the same way: a pull request, CI, then GitOps. Even my router.</p>
+    <p class="sc-stack"><span class="sc-muted">Built with</span> K3s, Flux, OpenTofu, Ansible, Prometheus, Loki, Tempo, Grafana, OpenZFS, Longhorn, KEDA, CloudNativePG, CrowdSec and Cloudflare.</p>
+  </div>
+  <div class="sc-status sc-{{state}}">
+    <p class="sc-state"><span class="sc-dot"></span>{{stateText}}</p>
+    <p class="sc-uptime"><b>{{uptime}}</b> <span class="sc-muted">of service checks passed in the time shown</span></p>
+    <dl class="sc-checks">
+      {{#each categories}}<div class="sc-{{cls}}"><dt>{{name}}</dt><dd>{{pct}}</dd></div>{{/each}}
+    </dl>
+    <ul class="sc-machines" aria-label="Machines and their uptime">
+      {{#each machineList}}<li class="sc-{{cls}}"><span class="sc-muted">{{name}}</span> {{up}}</li>{{/each}}
+    </ul>
+    <p class="sc-foot sc-muted">{{machines}} machines online. <span class="sc-live"><span class="sc-pulse"></span><span data-sc-age="{{updated}}">Updated just now</span></span></p>
+  </div>
+</section>
+{{/with}}

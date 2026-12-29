@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: namespace-pod-security
+policies:
+  - ../../../clusters/homelab/kyverno-policies/namespace-pod-security.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Namespace, policy: namespace-pod-security, resources: [restricted, privileged], result: pass}
+  - {isValidatingPolicy: true, kind: Namespace, policy: namespace-pod-security, resources: [unlabelled, unpinned], result: fail}

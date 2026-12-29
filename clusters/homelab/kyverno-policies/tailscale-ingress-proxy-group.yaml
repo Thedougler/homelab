@@ -1,0 +1,31 @@
+# Every Ingress of class tailscale names the ingress ProxyGroup (annotation tailscale.com/proxy-group), so all tailnet
+# names share one ACME account (tailscale-config/proxygroup.yaml); a standalone proxy registers its own and spends
+# Let's Encrypt budget. homelab-ops/proxy-group-pending waives one until its move (#422). Admission scope and failure
+# policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: tailscale-ingress-proxy-group
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [ingresses]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: >-
+        object.spec.?ingressClassName.orValue('') != 'tailscale' ||
+        object.metadata.?annotations.orValue({}).exists(k, k in ['tailscale.com/proxy-group', 'homelab-ops/proxy-group-pending'])
+      message: >-
+        is a tailscale Ingress without tailscale.com/proxy-group: ingress; a standalone proxy registers its own ACME
+        account and spends Let's Encrypt budget (tailscale-config/proxygroup.yaml)

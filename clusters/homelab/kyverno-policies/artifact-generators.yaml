@@ -1,0 +1,61 @@
+# Generated artifacts (clusters/homelab/opentofu-artifacts.yaml; docs/flux.md, "Sources"). Each artifact sets
+# originRevision, since notification-controller posts a commit status for the event's origin revision and without one
+# names the artifact digest, which is no commit. Each copy keeps the repo path, so a Kustomization's spec.path reads the
+# same files in the artifact as in the repo: a path `@alias/<dir>/<name>` copies to `@artifact/<dir>/` (source-watcher's
+# cp -r puts it at `<to>/<name>`), a glob without ** to `@artifact/`. An OpenTofu root's artifact (`tofu-<root>`, read
+# by tofu-controller) also copies the shared encryption.tf into the root's directory, since the copy skips the root's
+# `encryption.tf` symlink. Each copy excludes **/*.md, so a docs edit changes no digest and starts no
+# reconciliation. That a Kustomization's ExternalArtifact is one a generator makes needs the other documents:
+# policy/k8s. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: artifact-generators
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [source.extensions.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [artifactgenerators]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: artifacts
+      expression: object.spec.?artifacts.orValue([])
+    - name: unrevisioned
+      expression: variables.artifacts.filter(a, a.?originRevision.orValue('') == '')
+    # Each copy that moves the repo path, as "<artifact>: <from> -> <to>".
+    - name: moved
+      expression: >-
+        variables.artifacts.map(a, a.?copy.orValue([]).filter(c,
+        !(c.from.matches(r'[*?\[]')
+        ? !c.from.contains('**') && c.to == '@artifact/'
+        : cel.bind(parts, c.from.split('/'),
+        size(parts) > 1 && c.to == (['@artifact'] + parts.slice(1, size(parts) - 1) + ['']).join('/'))) &&
+        !(a.name.startsWith('tofu-') && !c.from.matches(r'[*?\[]') &&
+        c.from.endsWith('/infrastructure/_shared/encryption.tf') && c.to.startsWith('@artifact/infrastructure/') &&
+        c.to.endsWith('/'))).map(c, a.name + ': ' + c.from + ' -> ' + c.to)).flatten()
+    - name: unexcluded
+      expression: >-
+        variables.artifacts.map(a, a.?copy.orValue([]).filter(c, !('**/*.md' in c.?exclude.orValue([])))
+        .map(c, a.name + ': ' + c.from)).flatten()
+  validations:
+    - expression: size(variables.unrevisioned) == 0
+      messageExpression: >-
+        'artifacts ' + variables.unrevisioned.map(a, a.name).join(', ') + ' lack originRevision ("@<source alias>"),
+        so their commit statuses would name the artifact digest instead of the deploy commit'
+    - expression: size(variables.moved) == 0
+      messageExpression: >-
+        'copies ' + variables.moved.join('; ') + ' move the repo path: a copy keeps it (a path to @artifact/<its
+        parent>/, a glob without ** to @artifact/), so spec.path reads the same files in the artifact'
+    - expression: size(variables.unexcluded) == 0
+      messageExpression: >-
+        'copies ' + variables.unexcluded.join('; ') + ' lack exclude **/*.md, so a docs edit would move their digest'

@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: public-httproutes
+policies:
+  - ../../../clusters/homelab/kyverno-policies/public-httproutes.yaml
+resources:
+  - resources.yaml
+results:
+  - isValidatingPolicy: true
+    kind: HTTPRoute
+    policy: public-httproutes
+    resources: [public, private]
+    result: pass
+  - isValidatingPolicy: true
+    kind: HTTPRoute
+    policy: public-httproutes
+    resources: [no-section, no-auth, no-crowdsec, no-headers, mixed]
+    result: fail

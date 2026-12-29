@@ -1,0 +1,48 @@
+# Every HelmRelease remediates a failed Helm action itself and corrects drift (runbooks/failsafe-deploys.md; docs/flux.md):
+# - spec.install.remediation.retries, so a failed install is uninstalled and retried;
+# - spec.upgrade.remediation with retries and strategy rollback, so a failed upgrade rolls back;
+# - no RetryOnFailure strategy for install or upgrade, which retries without ever remediating;
+# - spec.driftDetection.mode enabled, so a kubectl edit or a controller's write to a release's objects is reverted to
+#   Git (warn only reports it); a field another owner holds goes in driftDetection.ignore.
+# Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: helmrelease-failsafe
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmreleases]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: >-
+        object.spec.?install.?strategy.?name.orValue('') != 'RetryOnFailure' &&
+        object.spec.?upgrade.?strategy.?name.orValue('') != 'RetryOnFailure'
+      message: >-
+        sets a RetryOnFailure strategy, which retries without remediating; drop it for the default RemediateOnFailure
+        (runbooks/failsafe-deploys.md)
+    - expression: object.spec.?install.?remediation.?retries.orValue(0) != 0
+      message: >-
+        lacks spec.install.remediation.retries (a failed install must be uninstalled and retried:
+        runbooks/failsafe-deploys.md)
+    - expression: >-
+        object.spec.?upgrade.?remediation.?retries.orValue(0) != 0 &&
+        object.spec.?upgrade.?remediation.?strategy.orValue('') == 'rollback'
+      message: >-
+        lacks spec.upgrade.remediation with retries and strategy rollback (a failed upgrade must roll back:
+        runbooks/failsafe-deploys.md)
+    - expression: object.spec.?driftDetection.?mode.orValue('') == 'enabled'
+      message: >-
+        lacks spec.driftDetection.mode enabled (Flux corrects drift from Git; exceptions go in driftDetection.ignore:
+        docs/flux.md)

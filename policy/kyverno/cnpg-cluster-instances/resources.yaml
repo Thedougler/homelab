@@ -1,0 +1,26 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: replicated
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  instances: 2
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: single
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  instances: 1
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: unset
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  storage: {size: 1Gi}

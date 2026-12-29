@@ -1,0 +1,11 @@
+# A ban: every HelmChart Flux applies fails; K3s' own packaged HelmCharts carry no Flux label and are never judged.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: no-k3s-helmchart
+policies:
+  - ../../../clusters/homelab/kyverno-policies/no-k3s-helmchart.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: HelmChart, policy: no-k3s-helmchart, resources: [app], result: fail}

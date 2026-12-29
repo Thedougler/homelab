@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: arc-scale-set-app-secret
+policies:
+  - ../../../clusters/homelab/kyverno-policies/arc-scale-set-app-secret.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: HelmRelease, policy: arc-scale-set-app-secret, resources: [own-account, other-account], result: pass}
+  - {isValidatingPolicy: true, kind: HelmRelease, policy: arc-scale-set-app-secret, resources: [borrowed-secret], result: fail}

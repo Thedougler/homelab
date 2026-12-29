@@ -1,0 +1,15 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: helmrelease-failsafe
+policies:
+  - ../../../clusters/homelab/kyverno-policies/helmrelease-failsafe.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: HelmRelease, policy: helmrelease-failsafe, resources: [failsafe], result: pass}
+  - isValidatingPolicy: true
+    kind: HelmRelease
+    policy: helmrelease-failsafe
+    resources: [retry-on-failure, no-install-retries, no-rollback, drift-warn]
+    result: fail

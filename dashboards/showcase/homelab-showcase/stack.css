@@ -1,0 +1,81 @@
+/* The stack sheet (stack.hbs): a quiet table in Grafana's own text tones, one row per technology. The figures sit at
+   text size, the number in primary weight and its label muted, so nine technologies read as one list rather than a
+   wall of display numbers. Hairlines separate the rows; the selectors outrank the markdown table styles Grafana gives
+   panel HTML (cell borders, a shaded header cell). */
+font-variant-numeric: tabular-nums;
+color: rgb(204, 204, 220);
+
+table.st {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 1.45;
+}
+table.st > tbody > tr > th,
+table.st > tbody > tr > td {
+  padding: 8px 16px 8px 0;
+  border: 0;
+  background: none;
+  vertical-align: middle;
+  text-align: left;
+}
+table.st > tbody > tr + tr > th,
+table.st > tbody > tr + tr > td {
+  border-top: 1px solid rgba(204, 204, 220, 0.08);
+}
+table.st > tbody > tr > th {
+  width: 220px;
+  padding-left: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(204, 204, 220);
+}
+table.st > tbody > tr > td.st-about {
+  width: 31%;
+  color: rgba(204, 204, 220, 0.65);
+}
+.st-figures ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: rgba(204, 204, 220, 0.65);
+}
+.st-figures li {
+  white-space: nowrap;
+}
+.st-figures b {
+  margin-right: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(204, 204, 220);
+}
+
+/* Narrower screens drop the sentence; a phone keeps each row's lead figure, so every row stays on one line in the
+   panel's height. */
+@media (max-width: 1200px) {
+  table.st > tbody > tr > td.st-about {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  table.st > tbody > tr > th {
+    width: 62%;
+    font-size: 13px;
+  }
+  .st-figures ul {
+    flex-wrap: nowrap;
+  }
+  .st-figures li {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .st-figures li + li {
+    display: none;
+  }
+}

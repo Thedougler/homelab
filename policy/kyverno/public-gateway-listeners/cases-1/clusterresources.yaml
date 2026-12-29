@@ -1,0 +1,15 @@
+# The Gateway CRD, so the CLI maps Gateway to `gateways` (it guesses `gatewaies` from the kind), and the Namespace.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: ClusterResource
+metadata:
+  name: cluster
+spec:
+  crds:
+    - ../../crds/gateways.gateway.networking.k8s.io.yaml
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: kube-system
+        labels:
+          kubernetes.io/metadata.name: kube-system

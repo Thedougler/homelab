@@ -1,0 +1,44 @@
+# A VM disk leaves Longhorn's `default` recurring-job group for `vm` because the vm-backup CronJob owns its backups
+# (docs/services/kubevirt.md, "Backup and restore"). A dataVolumeTemplate in `vm` needs its VirtualMachine labelled
+# homelab.io/backup: daily, or the CronJob never finds it and the disk has no backup, and the source label
+# recurring-job.longhorn.io/source: enabled, without which Longhorn ignores a claim's group labels. Admission scope
+# and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: kubevirt-vm-disk-backups
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [kubevirt.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [virtualmachines]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: vmDisks
+      expression: >-
+        object.spec.?dataVolumeTemplates.orValue([]).filter(t,
+        t.?metadata.?labels['recurring-job-group.longhorn.io/vm'].orValue('') == 'enabled')
+  validations:
+    - expression: >-
+        size(variables.vmDisks) == 0 || object.metadata.?labels['homelab.io/backup'].orValue('') == 'daily'
+      messageExpression: >-
+        'disks ' + variables.vmDisks.map(t, t.metadata.?name.orValue('')).join(', ') +
+        ' join the Longhorn vm recurring-job group without homelab.io/backup: daily on the VirtualMachine: the vm group
+        takes no Longhorn backup, so the vm-backup CronJob must find the VM (docs/services/kubevirt.md)'
+    - expression: >-
+        variables.vmDisks.all(t, t.metadata.?labels['recurring-job.longhorn.io/source'].orValue('') == 'enabled')
+      messageExpression: >-
+        'disks ' + variables.vmDisks.filter(t, t.metadata.?labels['recurring-job.longhorn.io/source'].orValue('') !=
+        'enabled').map(t, t.metadata.?name.orValue('')).join(', ') + ' set recurring-job-group.longhorn.io/vm without
+        recurring-job.longhorn.io/source: enabled: Longhorn ignores the group labels of a claim unless it syncs them to
+        its volume (docs/services/kubevirt.md)'

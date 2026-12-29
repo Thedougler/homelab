@@ -1,0 +1,27 @@
+# Flux's default apply policy (Override) reverts fields other tools add. A NodeHealthCheck's spec.pauseRequests is
+# written by hand and by the Ansible plays for planned stops, and a pause a Flux reconcile removes lets NHC remediate a
+# node that is being rebooted; annotation kustomize.toolkit.fluxcd.io/ssa: Merge keeps the fields the manifest does not
+# define. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: nodehealthcheck-ssa-merge
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [remediation.medik8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [nodehealthchecks]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: object.metadata.?annotations['kustomize.toolkit.fluxcd.io/ssa'].orValue('') == 'Merge'
+      message: must carry kustomize.toolkit.fluxcd.io/ssa Merge so its pause requests survive the reconcile of Flux

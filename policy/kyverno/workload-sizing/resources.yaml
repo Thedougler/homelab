@@ -1,0 +1,103 @@
+# defaulted sets no cpu or memory; reasoned and byte-limit size memory with a reason and a limit at twice the request
+# (byte-limit in bare bytes); each failing workload breaks exactly one rule.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: defaulted
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          resources: {requests: {ephemeral-storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reasoned
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/sizing: "peaks at 900Mi while indexing (Grafana, 2026-12)"}
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: init
+          resources: {limits: {cpu: "1", memory: 64Mi}}
+      containers:
+        - name: app
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {memory: 1Gi}}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: byte-limit
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/sizing: "peaks at 900Mi while indexing (Grafana, 2026-12)"}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          resources: {requests: {memory: 512Mi}, limits: {memory: 1073741824}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unreasoned
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          resources: {requests: {memory: 512Mi}, limits: {memory: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cpu-limit
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/sizing: "peaks at 900Mi while indexing (Grafana, 2026-12)"}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "1", memory: 1Gi}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: tight-limit
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/sizing: "peaks at 900Mi while indexing (Grafana, 2026-12)"}
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: job
+              resources: {requests: {memory: 768Mi}, limits: {memory: 1Gi}}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: limit-only
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab.io/sizing: "peaks at 900Mi while indexing (Grafana, 2026-12)"}
+spec:
+  template:
+    spec:
+      containers:
+        - name: agent
+          resources: {limits: {memory: 1Gi}}

@@ -1,0 +1,25 @@
+# A CloudNativePG Cluster runs more than one instance: one instance on node-local storage can neither switch over nor
+# fail over, so its host is a pin (components/cnpg-cluster). Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: cnpg-cluster-instances
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [postgresql.cnpg.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [clusters]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: object.spec.?instances.orValue(1) >= 2
+      message: runs a single instance, which pins the database to one host; list the component components/cnpg-cluster

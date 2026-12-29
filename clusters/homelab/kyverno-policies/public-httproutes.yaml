@@ -1,0 +1,69 @@
+# An HTTPRoute on Gateway kube-system/public (docs/services/public-access.md): it binds a listener by sectionName,
+# declares how its app authenticates (homelab.io/auth), every rule names the CrowdSec bouncer Middleware `crowdsec`
+# (#1575; docs/services/crowdsec.md, "Enforcement") and the security-headers Middleware `public-security-headers`
+# (apps/production/public-headers), and it attaches to the public Gateway only: the private routes (LAN, tailnet, the
+# administrators' recovery path) are separate, so the bouncer and the WAF never stand between an administrator
+# and a service. That the listener exists, serves exactly the route's hostnames and has one route, and that each
+# Middleware exists, needs the other documents: policy/k8s. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: public-httproutes
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [httproutes]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    # A parentRef's namespace, kind and group default to the route's own, Gateway and gateway.networking.k8s.io.
+    - name: publicRefs
+      expression: >-
+        object.spec.?parentRefs.orValue([]).filter(r, r.name == 'public' &&
+        r.?namespace.orValue(object.metadata.?namespace.orValue('')) == 'kube-system' &&
+        r.?kind.orValue('Gateway') == 'Gateway' && r.?group.orValue('gateway.networking.k8s.io') == 'gateway.networking.k8s.io')
+    - name: public
+      expression: size(variables.publicRefs) > 0
+    - name: rules
+      expression: object.spec.?rules.orValue([])
+    - name: withoutCrowdsec
+      expression: >-
+        lists.range(size(variables.rules)).filter(i, !variables.rules[i].?filters.orValue([]).exists(f,
+        f.?type.orValue('') == 'ExtensionRef' && f.?extensionRef.?group.orValue('') == 'traefik.io' &&
+        f.?extensionRef.?kind.orValue('') == 'Middleware' && f.?extensionRef.?name.orValue('') == 'crowdsec'))
+    - name: withoutHeaders
+      expression: >-
+        lists.range(size(variables.rules)).filter(i, !variables.rules[i].?filters.orValue([]).exists(f,
+        f.?type.orValue('') == 'ExtensionRef' && f.?extensionRef.?group.orValue('') == 'traefik.io' &&
+        f.?extensionRef.?kind.orValue('') == 'Middleware' && f.?extensionRef.?name.orValue('') == 'public-security-headers'))
+  validations:
+    - expression: >-
+        !variables.public || variables.publicRefs.all(r,
+        cel.bind(s, r.?sectionName.orValue(''), type(s) == string && s.trim() != ''))
+      message: public route must name its public Gateway listener with sectionName
+    - expression: >-
+        !variables.public ||
+        cel.bind(a, object.metadata.?annotations['homelab.io/auth'].orValue(''), type(a) == string && a.trim() != '')
+      message: public route must declare its authentication in annotation homelab.io/auth
+    - expression: "!variables.public || size(variables.withoutCrowdsec) == 0"
+      messageExpression: >-
+        'public route rules ' + variables.withoutCrowdsec.map(i, string(i)).join(', ') +
+        ' do not name the CrowdSec bouncer Middleware crowdsec, so they would serve the internet unchecked
+        (docs/services/crowdsec.md, "Enforcement")'
+    - expression: "!variables.public || size(variables.withoutHeaders) == 0"
+      messageExpression: >-
+        'public route rules ' + variables.withoutHeaders.map(i, string(i)).join(', ') +
+        ' do not name the security-headers Middleware public-security-headers (docs/services/public-access.md,
+        "Security headers")'
+    - expression: "!variables.public || size(variables.publicRefs) == size(object.spec.parentRefs)"
+      message: serves the public listener and a private one; split it into a public route and a private route

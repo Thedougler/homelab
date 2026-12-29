@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: restricted
+  labels:
+    kustomize.toolkit.fluxcd.io/name: t
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.37
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: privileged
+  labels:
+    kustomize.toolkit.fluxcd.io/name: t
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unlabelled
+  labels:
+    kustomize.toolkit.fluxcd.io/name: t
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unpinned
+  labels:
+    kustomize.toolkit.fluxcd.io/name: t
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest

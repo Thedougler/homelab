@@ -1,0 +1,11 @@
+# apps-rbac-bind granting bind without resourceNames; its own test, as the passing one shares its name.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: reconciler-rbac-unnamed-bind
+policies:
+  - ../../../../clusters/homelab/kyverno-policies/reconciler-rbac.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Role, policy: reconciler-rbac, resources: [apps-rbac-bind], result: fail}

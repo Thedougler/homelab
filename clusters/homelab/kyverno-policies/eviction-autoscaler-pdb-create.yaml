@@ -1,0 +1,76 @@
+# Keeps eviction-autoscaler (infrastructure/eviction-autoscaler; docs/services/eviction-autoscaler.md) from giving a
+# PodDisruptionBudget to a Deployment it cannot surge. The controller creates a PDB with minAvailable = replicas for
+# every Deployment in an enabled namespace whose strategy has no non-zero maxUnavailable, Recreate included, and on a
+# drain surges the Deployment by its maxSurge; a Recreate Deployment has none, so its PDB would refuse the eviction
+# until kured's drainTimeout (docs/research/eviction-autoscaler.md). This policy sets its opt-out annotation,
+# `eviction-autoscaler.azure.com/pdb-create: "false"`, on every Deployment whose pod cannot run on a second node beside
+# the first, and removes it from every other, so the Deployment's own spec is the one source of the decision:
+# - strategy Recreate;
+# - a volume on a PersistentVolumeClaim that is ReadWriteOnce or ReadWriteOncePod, or that does not exist yet;
+# - a pin to one host: a nodeSelector on kubernetes.io/hostname or topology.kubernetes.io/zone (one worker per host,
+#   as host-pins.yaml reads a zone), or required node affinity whose every term names one such host.
+# Unlike the ValidatingPolicies here it judges every Deployment, whoever creates it (a chart, Flagger's primaries,
+# flux-operator's controllers), at admission and, through the background controller, the ones that exist when it is
+# created or changed. failurePolicy Ignore, as the others (kustomization.yaml): a Deployment admitted while Kyverno is
+# down is corrected by the next background pass, and EvictionAutoscalerDegraded alerts on a PDB it cannot surge.
+# https://kyverno.io/docs/policy-types/mutating-policy/
+# https://github.com/Azure/eviction-autoscaler/blob/4f9769e0616c405aace5cba50263f6fb4a12e805/internal/controller/pdb_helpers.go#L27-L46
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: eviction-autoscaler-pdb-create
+spec:
+  failurePolicy: Ignore
+  evaluation:
+    admission:
+      enabled: true
+    mutateExisting:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments]
+  variables:
+    - name: key
+      expression: '"eviction-autoscaler.azure.com/pdb-create"'
+    - name: pod
+      expression: object.spec.template.spec
+    - name: claims
+      expression: >-
+        variables.pod.?volumes.orValue([]).filter(v, has(v.persistentVolumeClaim)).map(v,
+        v.persistentVolumeClaim.claimName)
+    - name: singleNodeClaim
+      expression: >-
+        size(variables.claims) > 0 && cel.bind(pvcs,
+        dyn(resource.List("v1", "persistentvolumeclaims", object.metadata.namespace)).items,
+        variables.claims.exists(c, !pvcs.exists(p, p.metadata.name == c) || pvcs.exists(p, p.metadata.name == c &&
+        p.spec.?accessModes.orValue([]).exists(m, m in ["ReadWriteOnce", "ReadWriteOncePod"]))))
+    - name: hostKeys
+      expression: '["kubernetes.io/hostname", "topology.kubernetes.io/zone"]'
+    - name: terms
+      expression: >-
+        variables.pod.?affinity.?nodeAffinity.?requiredDuringSchedulingIgnoredDuringExecution.?nodeSelectorTerms.orValue([])
+    - name: pinned
+      expression: >-
+        variables.hostKeys.exists(k, k in variables.pod.?nodeSelector.orValue({})) ||
+        (size(variables.terms) > 0 && variables.terms.all(t, t.?matchExpressions.orValue([]).exists(e,
+        e.key in variables.hostKeys && e.operator == "In" && size(e.?values.orValue([])) == 1)))
+    - name: cannotSurge
+      expression: >-
+        object.spec.?strategy.?type.orValue("RollingUpdate") == "Recreate" || variables.pinned ||
+        variables.singleNodeClaim
+    - name: annotated
+      expression: variables.key in object.metadata.?annotations.orValue({})
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          variables.cannotSurge ? (
+            object.metadata.?annotations.orValue({})[?variables.key].orValue("") == "false" ? [] :
+            has(object.metadata.annotations) ?
+              [JSONPatch{op: "add", path: "/metadata/annotations/" + jsonpatch.escapeKey(variables.key), value: "false"}] :
+              [JSONPatch{op: "add", path: "/metadata/annotations", value: {variables.key: "false"}}]
+          ) : variables.annotated ?
+            [JSONPatch{op: "remove", path: "/metadata/annotations/" + jsonpatch.escapeKey(variables.key)}] : []

@@ -1,0 +1,39 @@
+# scratch, local-path, linstor-replicated, nfs, ssd-local and nvme-local are retired (docs/services/longhorn.md): the
+# replicated classes are Longhorn's, and a node-local volume has no backup. A storageClass or storageClassName naming
+# one, at any depth of any object (a claim, a StatefulSet's claim template, a chart's values, a CloudNativePG Cluster,
+# a DataVolume, a VirtualMachine's dataVolumeTemplates), is a new claim on a class that goes away. CEL has no
+# recursion, so the walk is a match over the object's JSON (Go's encoding writes `"key":"value"` with no spaces); a
+# StorageClass object names its class in metadata.name, which this does not read. Nor could it match in a ConfigMap, where
+# the quotes of a file are escaped, and reading a large one exceeds CEL's cost limit. Admission scope and failure
+# policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: retired-storage-classes
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: ["*"]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+    - name: can-name-a-class
+      expression: object.kind != 'ConfigMap'
+  variables:
+    - name: retired
+      expression: >-
+        json.marshal(object).findAll(r'"storageClass(Name)?":"(scratch|local-path|linstor-replicated|nfs|ssd-local|nvme-local)"')
+  validations:
+    - expression: size(variables.retired) == 0
+      messageExpression: >-
+        'uses retired StorageClass (' + variables.retired.join(', ') + '): use ssd-replicated or nvme-replicated
+        (Longhorn, backed up), or an emptyDir for a cache that keeps no data, see docs/services/longhorn.md'

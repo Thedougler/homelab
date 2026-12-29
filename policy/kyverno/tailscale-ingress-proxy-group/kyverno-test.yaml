@@ -1,0 +1,15 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: tailscale-ingress-proxy-group
+policies:
+  - ../../../clusters/homelab/kyverno-policies/tailscale-ingress-proxy-group.yaml
+resources:
+  - resources.yaml
+results:
+  - isValidatingPolicy: true
+    kind: Ingress
+    policy: tailscale-ingress-proxy-group
+    resources: [grouped, pending, traefik]
+    result: pass
+  - {isValidatingPolicy: true, kind: Ingress, policy: tailscale-ingress-proxy-group, resources: [standalone], result: fail}

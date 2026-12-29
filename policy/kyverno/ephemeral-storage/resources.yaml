@@ -1,0 +1,77 @@
+# bounded limits and requests ephemeral storage on every container; tmpfs mounts a Memory emptyDir, which counts as
+# memory. Each failing workload breaks exactly one rule.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bounded
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      volumes:
+        - {name: cache, emptyDir: {}}
+      initContainers:
+        - name: init
+          resources: {requests: {ephemeral-storage: 64Mi}, limits: {ephemeral-storage: 128Mi}}
+      containers:
+        - name: app
+          volumeMounts: [{name: cache, mountPath: /cache}]
+          resources: {requests: {ephemeral-storage: 1Gi}, limits: {ephemeral-storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tmpfs
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      volumes:
+        - {name: run, emptyDir: {medium: Memory}}
+      containers:
+        - name: app
+          volumeMounts: [{name: run, mountPath: /run}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unbounded
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      volumes:
+        - {name: cache, emptyDir: {}}
+      containers:
+        - name: app
+          volumeMounts: [{name: cache, mountPath: /cache}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: partial
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          resources: {requests: {ephemeral-storage: 1Gi}, limits: {ephemeral-storage: 2Gi}}
+        - name: sidecar
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: unrequested
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: job
+          resources: {limits: {ephemeral-storage: 2Gi}}

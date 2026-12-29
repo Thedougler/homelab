@@ -1,0 +1,212 @@
+/* The showcase's header (hero.hbs), in Grafana's own idiom so it reads as part of the dashboard: the panel's background
+   and Inter, sentence case, Grafana's dark-theme text tones (primary rgb(204, 204, 220), secondary at 65 %), hairline
+   dividers instead of boxes, and the classic palette's green, orange and red for status. */
+font-variant-numeric: tabular-nums;
+color: rgb(204, 204, 220);
+
+.sc-muted {
+  color: rgba(204, 204, 220, 0.65);
+}
+
+.sc-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  align-items: center;
+  gap: 32px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px;
+}
+.sc-hero p,
+.sc-hero h1,
+.sc-hero dl {
+  margin: 0;
+}
+
+.sc-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sc-intro h1 {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: rgb(204, 204, 220);
+}
+.sc-lede {
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.sc-stack {
+  max-width: 76ch;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Status sits beside the introduction, set off by one hairline. */
+.sc-status {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 32px;
+  border-left: 1px solid rgba(204, 204, 220, 0.12);
+}
+.sc-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.sc-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6e7681;
+}
+.sc-ok > .sc-state .sc-dot {
+  background: #73bf69;
+}
+.sc-warn > .sc-state .sc-dot {
+  background: #ff9830;
+}
+.sc-bad > .sc-state .sc-dot {
+  background: #f2495c;
+}
+.sc-uptime {
+  font-size: 13px;
+}
+.sc-uptime b {
+  margin-right: 4px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.sc-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+  font-size: 13px;
+}
+.sc-checks div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(204, 204, 220, 0.07);
+}
+.sc-checks dt {
+  color: rgba(204, 204, 220, 0.65);
+}
+.sc-checks dd {
+  margin: 0;
+  font-weight: 500;
+}
+.sc-checks .sc-ok dd {
+  color: #73bf69;
+}
+.sc-checks .sc-warn dd {
+  color: #ff9830;
+}
+.sc-checks .sc-bad dd {
+  color: #f2495c;
+}
+.sc-checks .sc-na dd {
+  color: #6e7681;
+}
+
+/* Each machine with its uptime, in a row that wraps; offline reads in red. */
+.sc-machines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+/* Grafana's markdown styles indent list items; the row starts at the column's edge. */
+.sc-machines > li {
+  margin: 0;
+  padding: 0;
+}
+.sc-machines .sc-bad {
+  color: #f2495c;
+}
+
+.sc-foot {
+  font-size: 12px;
+}
+.sc-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+/* The one moving thing on the page: the live dot breathes while figures are fresh. */
+.sc-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #73bf69;
+  animation: sc-pulse 2.4s ease-in-out infinite;
+}
+@keyframes sc-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-pulse {
+    animation: none;
+  }
+}
+/* Figures older than three minutes: the refresh has stalled, so the age turns orange and the dot stops. */
+.sc-stale {
+  color: #ff9830;
+}
+.sc-live:has(.sc-stale) .sc-pulse {
+  animation: none;
+  background: #ff9830;
+}
+
+/* A laptop: the status column takes more of the width, so its caption and the machine row stay on one line. */
+@media (max-width: 1200px) {
+  .sc-hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
+    gap: 24px;
+  }
+  .sc-status {
+    padding-left: 24px;
+  }
+}
+/* A phone: one column, the name and the status only, since the panel keeps its height. */
+@media (max-width: 760px) {
+  .sc-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 0;
+  }
+  .sc-stack,
+  .sc-lede,
+  .sc-checks {
+    display: none;
+  }
+  .sc-intro h1 {
+    font-size: 22px;
+  }
+  .sc-status {
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(204, 204, 220, 0.12);
+  }
+}

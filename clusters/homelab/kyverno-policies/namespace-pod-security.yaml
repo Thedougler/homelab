@@ -1,0 +1,39 @@
+# Pod Security Admission (docs/services/pod-security.md). Every Namespace states the level it enforces
+# (pod-security.kubernetes.io/enforce: privileged, baseline or restricted), so a privileged namespace is a decision in
+# Git and a new one never admits host-level pods by omission; a baseline or restricted level pins enforce-version to a
+# Kubernetes minor such as v1.37, so a K3s upgrade never tightens a check by itself. Admission scope and failure
+# policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: namespace-pod-security
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: level
+      expression: object.metadata.?labels['pod-security.kubernetes.io/enforce'].orValue('')
+  validations:
+    - expression: variables.level in ['privileged', 'baseline', 'restricted']
+      message: >-
+        sets no pod-security.kubernetes.io/enforce label of privileged, baseline or restricted; name the level it
+        enforces (docs/services/pod-security.md)
+    - expression: >-
+        !(variables.level in ['baseline', 'restricted']) ||
+        object.metadata.?labels['pod-security.kubernetes.io/enforce-version'].orValue('').matches(r'^v1\.[0-9]+$')
+      messageExpression: >-
+        'enforces ' + variables.level + ' without pod-security.kubernetes.io/enforce-version pinned to a Kubernetes
+        minor such as v1.37 (docs/services/pod-security.md)'

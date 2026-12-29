@@ -1,0 +1,16 @@
+apiVersion: remediation.medik8s.io/v1alpha1
+kind: NodeHealthCheck
+metadata:
+  name: merged
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {kustomize.toolkit.fluxcd.io/ssa: Merge}
+spec:
+  minHealthy: 51%
+---
+apiVersion: remediation.medik8s.io/v1alpha1
+kind: NodeHealthCheck
+metadata:
+  name: overridden
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  minHealthy: 51%

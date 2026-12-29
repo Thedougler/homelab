@@ -1,0 +1,59 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: shims
+  namespace: arc-runners
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  values:
+    template:
+      spec:
+        containers:
+          - name: runner
+            image: ghcr.io/thedougler/github-runner:1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+            env:
+              - name: PATH
+                value: /home/runner/.local/share/mise/shims:/usr/local/share/mise/shims:/usr/bin:/bin
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: other-image
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          image: docker.io/library/busybox:1.37
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: no-shims
+  namespace: arc-runners
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  values:
+    template:
+      spec:
+        containers:
+          - name: runner
+            image: ghcr.io/thedougler/github-runner:1@sha256:0000000000000000000000000000000000000000000000000000000000000000
+            env:
+              - name: PATH
+                value: /home/runner/.local/share/mise/shims:/usr/bin:/bin
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-path
+  namespace: arc-runners
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  template:
+    spec:
+      containers:
+        - name: runner
+          image: ghcr.io/thedougler/github-runner:1@sha256:0000000000000000000000000000000000000000000000000000000000000000

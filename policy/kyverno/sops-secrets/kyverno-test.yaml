@@ -1,0 +1,11 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: sops-secrets
+policies:
+  - ../../../clusters/homelab/kyverno-policies/sops-secrets.yaml
+resources:
+  - resources.yaml
+results:
+  - {isValidatingPolicy: true, kind: Secret, policy: sops-secrets, resources: [encrypted, generated, empty], result: pass}
+  - {isValidatingPolicy: true, kind: Secret, policy: sops-secrets, resources: [plaintext, plaintext-token, mixed], result: fail}

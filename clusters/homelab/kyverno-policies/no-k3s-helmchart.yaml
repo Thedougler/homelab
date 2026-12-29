@@ -1,0 +1,26 @@
+# No helm.cattle.io HelmChart from Git: that is K3s' own Helm controller, outside Flux's inventory and health checks;
+# a chart is a Flux HelmRelease (docs/flux.md). The HelmCharts K3s itself deploys carry no Flux label and stay
+# untouched. Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: no-k3s-helmchart
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.cattle.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmcharts]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  validations:
+    - expression: "false"
+      message: is a K3s HelmChart (helm.cattle.io), installed outside Flux; use a Flux HelmRelease (docs/flux.md)

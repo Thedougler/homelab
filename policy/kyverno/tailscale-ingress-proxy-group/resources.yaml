@@ -1,0 +1,37 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grouped
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {tailscale.com/proxy-group: ingress}
+spec:
+  ingressClassName: tailscale
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pending
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {homelab-ops/proxy-group-pending: "#422"}
+spec:
+  ingressClassName: tailscale
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: traefik
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  ingressClassName: traefik
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: standalone
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+spec:
+  ingressClassName: tailscale

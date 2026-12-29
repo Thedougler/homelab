@@ -1,0 +1,54 @@
+# A pin to a host needs its reason in annotation homelab.io/placement-pin. A pin is a nodeSelector entry or a
+# nodeAffinity term on kubernetes.io/hostname or topology.kubernetes.io/zone (with one worker per host a zone pin is a
+# host pin), at any depth of any object (a pod template, a chart's values); pod (anti-)affinity and topology spread
+# keys name topologies, not nodes, and are no pins. A pin for a capability (GPU, iGPU) selects that capability's label
+# instead, and a pin for locality (host-local data, a USB device, a NIC) names it in the annotation. CEL has no
+# recursion, so the walk is a match over the object's JSON (Go's encoding writes `"key":"value"` with no spaces): each
+# nodeSelector map, and each nodeAffinity object up to five levels of nesting (a term sits four deep). A ConfigMap holds
+# only text, whose quotes the JSON escapes, so nothing in it can match, and a large one costs more than CEL allows.
+# Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: host-pins
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: ["*"]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+    - name: no-config-map
+      expression: object.kind != 'ConfigMap'
+  variables:
+    - name: reasoned
+      expression: >-
+        cel.bind(p, object.metadata.?annotations['homelab.io/placement-pin'].orValue(''), type(p) == string &&
+        p.trim() != '')
+    - name: json
+      expression: json.marshal(object)
+    - name: nodeSelectors
+      expression: variables.json.findAll(r'"nodeSelector":\{[^{}]*\}')
+    - name: nodeAffinities
+      expression: >-
+        variables.json.findAll(r'"nodeAffinity":\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*\})*\}')
+    - name: pinned
+      expression: >-
+        ['kubernetes.io/hostname', 'topology.kubernetes.io/zone'].filter(k,
+        variables.nodeSelectors.exists(s, s.contains('"' + k + '":')) ||
+        variables.nodeAffinities.exists(a, a.contains('"key":"' + k + '"')))
+  validations:
+    - expression: variables.reasoned || size(variables.pinned) == 0
+      messageExpression: >-
+        'pins ' + variables.pinned.join(', ') + ' without metadata.annotations homelab.io/placement-pin: <reason>; a
+        pin for a capability (GPU, iGPU) selects that capability label instead, and a pin for locality (host-local
+        data, a USB device, a NIC) names it in the annotation'

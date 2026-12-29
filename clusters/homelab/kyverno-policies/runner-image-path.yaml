@@ -1,0 +1,56 @@
+# homelab-ops' scale sets mount its toolchain (images/homelab-ops-toolchain) at mise's system install directory, so a
+# job's `mise install` finds every tool installed and never reshims into the user's shims directory: a bare `uv` after
+# `mise install` resolves only when the system shims (/usr/local/share/mise/shims) are on PATH too (immich-lora-datasets'
+# ci, 2026-12-13: `uv: command not found`, exit 127). The pod spec sets PATH, so every pod spec that runs the shared
+# runner image (a pod-template kind, or a runner scale set's HelmRelease values.template) puts them there.
+# Admission scope and failure policy: kustomization.yaml.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: runner-image-path
+spec:
+  validationActions: [Deny]
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+      - apiGroups: [apps]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets, replicasets]
+      - apiGroups: [batch]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [helm.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmreleases]
+    objectSelector:
+      matchExpressions:
+        - key: kustomize.toolkit.fluxcd.io/name
+          operator: Exists
+  matchConditions:
+    - name: applied-by-flux
+      expression: size(object.metadata.?ownerReferences.orValue([])) == 0
+  variables:
+    - name: podSpec
+      expression: >-
+        object.kind == 'HelmRelease' ? object.spec.?values.?template.?spec.orValue({}) :
+        object.kind == 'Pod' ? object.?spec.orValue({}) :
+        object.kind == 'CronJob' ? object.spec.?jobTemplate.?spec.?template.?spec.orValue({}) :
+        object.spec.?template.?spec.orValue({})
+    - name: shimless
+      expression: >-
+        variables.podSpec.?containers.orValue([]).filter(c, c.?image.orValue('').contains('/github-runner') &&
+        !c.?env.orValue([]).exists(e, e.name == 'PATH' &&
+        '/usr/local/share/mise/shims' in e.?value.orValue('').split(':')))
+  validations:
+    - expression: size(variables.shimless) == 0
+      messageExpression: >-
+        'containers ' + variables.shimless.map(c, c.name).join(', ') + ' run the runner image with a PATH lacking
+        /usr/local/share/mise/shims: the tools the image bakes resolve bare (uv, node) only through the system shims,
+        so put them after /home/runner/.local/share/mise/shims'

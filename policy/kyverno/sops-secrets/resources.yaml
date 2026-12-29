@@ -1,0 +1,67 @@
+# encrypted: a *.sops.yaml manifest; generated: a secretGenerator over a *.sops.env file, whose values kustomize
+# base64-encodes (ENC[AES256_GCM,data:Zm9v,iv:aXY=,tag:dGFn,type:str]); empty: a service account token's Secret, which
+# Kubernetes fills in; plaintext-token: the same Secret with its token written into Git.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: encrypted
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+stringData:
+  greeting: ENC[AES256_GCM,data:Zm9v,iv:aXY=,tag:dGFn,type:str]
+sops:
+  mac: ENC[AES256_GCM,data:Zm9v,iv:aXY=,tag:dGFn,type:str]
+  age:
+    - recipient: age1example
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: generated
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+data:
+  greeting: RU5DW0FFUzI1Nl9HQ00sZGF0YTpabTl2LGl2OmFYWT0sdGFnOmRHRm4sdHlwZTpzdHJd
+  sops_mac: RU5DW0FFUzI1Nl9HQ00sZGF0YTpabTl2LGl2OmFYWT0sdGFnOmRHRm4sdHlwZTpzdHJd
+  sops_version: YWJj
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: plaintext
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+data:
+  greeting: cGxhaW4=
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: empty
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {kubernetes.io/service-account.name: t}
+type: kubernetes.io/service-account-token
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: plaintext-token
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+  annotations: {kubernetes.io/service-account.name: t}
+type: kubernetes.io/service-account-token
+stringData:
+  token: plain
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mixed
+  namespace: production
+  labels: {kustomize.toolkit.fluxcd.io/name: t}
+stringData:
+  greeting: ENC[AES256_GCM,data:Zm9v,iv:aXY=,tag:dGFn,type:str]
+  extra: plain
+sops:
+  mac: ENC[AES256_GCM,data:Zm9v,iv:aXY=,tag:dGFn,type:str]
