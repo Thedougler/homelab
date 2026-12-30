@@ -251,8 +251,6 @@ h.dashboard.new(
         now('checks', 'showcase:service_checks_passing:ratio'),
         now('online', 'showcase:machines_online:count'),
         now('expected', 'showcase:machines_expected:count'),
-        now('machine_uptime', 'showcase:machine_uptime:seconds'),
-        now('machine_online', 'showcase:machine_online:bool'),
         now('updated', 'timestamp(showcase:machines_online:count)'),
         inView('uptime', 'avg(avg_over_time(showcase:uptime:ratio[$__range]))'),
       ],

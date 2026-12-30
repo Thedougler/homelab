@@ -37,19 +37,6 @@ const STATES = {
   na: 'Status unknown',
 };
 
-// Each machine by its friendly name, with the time since it booted (whole days, then hours, then minutes), or
-// "online" while a failed scrape hides that time, or "offline".
-const booted = new Map(values('machine_uptime').map((r) => [r.labels.machine, r.value]));
-const span = (s) => (s >= 86400 ? `${Math.floor(s / 86400)}d` : s >= 3600 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 60)}m`);
-const machineList = values('machine_online')
-  .map((r) => {
-    const name = r.labels.machine;
-    const s = booted.get(name);
-    const up = r.value >= 1;
-    return { name, up: !up ? 'offline' : s == null ? 'online' : span(s), cls: up ? 'ok' : 'bad' };
-  })
-  .sort((a, b) => a.name.localeCompare(b.name));
-
 const uptime = one('uptime');
 // When the figures were recorded (the newest sample's Unix time); the ticker counts its age up every second.
 const updated = one('updated');
@@ -60,7 +47,6 @@ const model = {
   updated: updated == null ? '' : Math.round(updated * 1000),
   uptime: uptime == null ? '—' : percent(uptime, uptime >= 0.9995 ? 2 : 1),
   machines: online == null || expected == null ? '—' : `${online} of ${expected}`,
-  machineList,
   categories,
 };
 

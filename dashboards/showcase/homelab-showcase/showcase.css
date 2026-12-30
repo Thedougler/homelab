@@ -123,26 +123,6 @@ color: rgb(204, 204, 220);
   color: #6e7681;
 }
 
-/* Each machine with its uptime, in a row that wraps; offline reads in red. */
-.sc-machines {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-  font-weight: 500;
-}
-/* Grafana's markdown styles indent list items; the row starts at the column's edge. */
-.sc-machines > li {
-  margin: 0;
-  padding: 0;
-}
-.sc-machines .sc-bad {
-  color: #f2495c;
-}
-
 .sc-foot {
   font-size: 12px;
 }
@@ -179,7 +159,7 @@ color: rgb(204, 204, 220);
   background: #ff9830;
 }
 
-/* A laptop: the status column takes more of the width, so its caption and the machine row stay on one line. */
+/* A laptop: the status column takes more of the width, so its caption stays on one line. */
 @media (max-width: 1200px) {
   .sc-hero {
     grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);

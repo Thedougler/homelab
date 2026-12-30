@@ -11,9 +11,6 @@
     <dl class="sc-checks">
       {{#each categories}}<div class="sc-{{cls}}"><dt>{{name}}</dt><dd>{{pct}}</dd></div>{{/each}}
     </dl>
-    <ul class="sc-machines" aria-label="Machines and their uptime">
-      {{#each machineList}}<li class="sc-{{cls}}"><span class="sc-muted">{{name}}</span> {{up}}</li>{{/each}}
-    </ul>
     <p class="sc-foot sc-muted">{{machines}} machines online. <span class="sc-live"><span class="sc-pulse"></span><span data-sc-age="{{updated}}">Updated just now</span></span></p>
   </div>
 </section>
